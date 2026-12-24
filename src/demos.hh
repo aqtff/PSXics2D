@@ -59,18 +59,19 @@ inline void ropes(World& w, psyqo::Trig<>&) {
 // A ball on a chain swings into a pyramid of balls on a shelf.
 inline void wreckingBall(World& w, psyqo::Trig<>&) {
     addBox(w, 1, 22, 318, 238);
-    addLine(w, point(168, 160), point(250, 160));
+    addLine(w, point(153, 153), point(235, 153));
     addLine(w, point(90, 238), point(160, 205));
     addLine(w, point(160, 205), point(230, 238));
-    objects::ObjectId chain[6];
-    if (addRope(w, point(160, 32), point(-22, 0), 6, 3.0_fp, 0.0075_fp, chain)) {
+    objects::ObjectId chain[5];
+    if (addRope(w, point(160, 32), point(-22, 0), 5, 3.0_fp, 0.0075_fp, chain)) {
         makeStatic(w, chain[0]);
         w.collisionShapes[chain[0].index].radius = 4.0_fp;
-        w.collisionShapes[chain[5].index].radius = 14.0_fp;
+        w.collisionShapes[chain[4].index].radius = 14.0_fp;
+        w.bodies[chain[4].index].invMass = 0.25_fp;
     }
     for (int row = 0; row < 3; row++) {
         for (int i = 0; i < 3 - row; i++) {
-            addBall(w, point(180 + row * 10 + i * 19, 151 - row * 17), 9.0_fp);
+            addBall(w, point(165 + row * 10 + i * 19, 144 - row * 17), 9.0_fp);
         }
     }
 }
@@ -131,7 +132,7 @@ enum { kBallPit, kGrav, kMass, kSprings, kRopes, kWreckingBall, kTrampoline, kCl
 
 constexpr Demo kDemos[kDemoCount] = {{"1 - Ball Pit", ballPit}, {"2 - Different gravity", grav},
 {"3 - Different mass", mass}, {"4 - Springs", springs}, {"5 - Ropes", ropes}, {"6 - Wrecking ball", wreckingBall},
-{"6 - Trampoline", trampoline}, {"7 - Cloth", cloth}, {"8 - Soft bodies", softBodies}, {"9 - Zero Gravity", zeroG}
+{"7 - Trampoline", trampoline}, {"8 - Cloth", cloth}, {"9 - Soft bodies", softBodies}, {"11 - Zero Gravity", zeroG}
 };
 
 inline void load(int index, World& w, psyqo::Trig<>& trig) {
