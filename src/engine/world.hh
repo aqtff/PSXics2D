@@ -206,10 +206,11 @@ struct World {
         if (vn >= 0.0_fp) return;
 
         const psyqo::Vec2 tangent = {n.y, -n.x};
+        const auto mu = shapeA.friction < shapeB.friction ? shapeA.friction : shapeB.friction;
 
         // jn: bounce along the normal. jt: friction along the tangent.
         const auto jn = vn * (1.0_fp + restitution);
-        const auto jt = dot(rel, tangent) * kFriction;
+        const auto jt = friction(dot(rel, tangent), -jn, mu);
         const psyqo::Vec2 change = {n.x * jn + tangent.x * jt, n.y * jn + tangent.y * jt};
 
 
@@ -280,9 +281,11 @@ struct World {
         const psyqo::Vec2 tangent = {n.y, -n.x};
         const auto restitution = (circle.restitution + line.restitution) / 2;
 
+        const auto mu = circle.friction < line.friction ? circle.friction : line.friction;
+
         // Bounce (jn) and friction (jt).
         const auto jn = -vn * (1.0_fp + restitution);
-        const auto jt = dot(body.vel, tangent) * kFriction;
+        const auto jt = friction(dot(body.vel, tangent), jn, mu);
 
         body.vel.x += n.x * jn - tangent.x * jt;
         body.vel.y += n.y * jn - tangent.y * jt;

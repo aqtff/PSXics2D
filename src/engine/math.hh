@@ -8,7 +8,7 @@
 #include "psyqo/vector.hh"
 
 namespace engine {
-
+using namespace psyqo::fixed_point_literals;
 // Shared lookup table for sines and cosines.
 inline psyqo::Trig<> trig;
 
@@ -44,6 +44,13 @@ inline bool normalize(const psyqo::Vec2& v, psyqo::Vec2& unit, psyqo::FixedPoint
     unit.x = fromRaw(x * 4096 / l);
     unit.y = fromRaw(y * 4096 / l);
     return true;
+}
+
+inline psyqo::FixedPoint<> friction(psyqo::FixedPoint<> vt, psyqo::FixedPoint<> jn, psyqo::FixedPoint<> mu) {
+    const auto limit = jn * mu;
+    if (vt > limit) return limit;
+    if (vt < -limit) return -limit;
+    return vt;
 }
 
 }  // namespace engine

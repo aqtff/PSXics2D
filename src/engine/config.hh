@@ -7,7 +7,8 @@ using namespace psyqo::fixed_point_literals;
  
 // Gravity and velocities are written "per frame"; World divides them by the substep count.
 constexpr psyqo::FixedPoint<> kGravity = 0.125_fp;
-constexpr psyqo::FixedPoint<> kFriction = 0.005_fp;  // smaller values round to nothing at low speed
+
+constexpr psyqo::FixedPoint<> kFriction = 0.1;
  
 // Springs react to where their ends will be this many simulation steps from now.
 constexpr int kSpringLookahead = 20;

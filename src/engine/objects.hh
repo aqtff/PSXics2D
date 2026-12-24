@@ -1,7 +1,6 @@
 #pragma once
 
 #include <stdint.h>
-
 #include "psyqo/vector.hh"
 
 #include "config.hh"
@@ -48,10 +47,13 @@ struct CollisionShape {
     bool used = false;
     ShapeType shape = ShapeType::Circle;
     psyqo::FixedPoint<> restitution = 0.75_fp;
+    psyqo::FixedPoint<> friction = kFriction;
+
     psyqo::FixedPoint<> radius = 9.0_fp;
     psyqo::Vec2 pointB = {10.0_fp, 0.0_fp};  // Relative to object pos
     psyqo::Vec2 dir = {1.0_fp, 0.0_fp};      // Set by addLineShape, from pointB
     psyqo::FixedPoint<> len = 0.0_fp;
+    
 };
 
 }  // namespace engine
