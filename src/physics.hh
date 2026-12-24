@@ -15,6 +15,6 @@ constexpr int kSpringLookahead = 10;
 // --- Screen ---
 constexpr int kScreenW = 320;
 constexpr int kScreenH = 240;  // covers NTSC.
-constexpr int kBugFloorY = 180;  // raised floor for demo 2, so a sinking ball stays visible
+
 
 }  // namespace physics

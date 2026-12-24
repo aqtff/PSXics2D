@@ -42,16 +42,8 @@ struct Circle {
         pos += vel;
     }
 
-    // The "obvious" bounce: flip the speed whenever the circle is past an edge.
-    // It does not move the circle back, so it can flip every step and get stuck.
-    void collideEdgesNaive() {
-        const psyqo::FixedPoint<> right(kScreenW, 0), bottom = floorY;
-        if (pos.x < radius || pos.x > right - radius) vel.x = -vel.x * restitution;
-        if (pos.y < radius || pos.y > bottom - radius) vel.y = -vel.y * restitution;
-    }
-
     // The fix: only bounce when moving towards the edge, and put the circle back inside.
-    void collideEdgesSolid() {
+    void collideEdges() {
         const psyqo::FixedPoint<> right(kScreenW, 0), bottom = floorY;
         if (pos.x < radius) {
             pos.x = radius;

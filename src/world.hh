@@ -110,8 +110,7 @@ struct World {
             for (int i = 0; i < circleCount; i++) {
                 shapes::Circle& c = circles[i];
                 for (int l = 0; l < lineCount; l++) c.collideWithLine(lines[l]);
-                if (c.edges == shapes::Edges::Naive) c.collideEdgesNaive();
-                if (c.edges == shapes::Edges::Solid) c.collideEdgesSolid();
+                if (c.edges == shapes::Edges::Solid) c.collideEdges();
             }
         }
     }
