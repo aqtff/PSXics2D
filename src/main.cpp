@@ -8,7 +8,7 @@
 #include "../third_party/nugget/psyqo/trigonometry.hh"
  
 #include "demos.hh"
-#include "engine.hh"
+
  
 namespace {
  
