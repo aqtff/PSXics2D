@@ -25,13 +25,22 @@ class Renderer {
                                          {{.r = 230, .g = 140, .b = 0}}, {{.r = 150, .g = 60, .b = 170}}};
         const psyqo::Color pinned = {{.r = 200, .g = 40, .b = 40}};
         const psyqo::Color black = {{.r = 0, .g = 0, .b = 0}};
-        for (int i = 0; i < w.circleCount; i++) {
-            drawCircle(gpu, w.circles[i], w.circles[i].pinned ? pinned : palette[i & 3]);
+        for (int i = 0; i < World::kMaxObjects; i++) {
+            const auto& object = w.objects[i];
+            const auto& shape = w.collisionShapes[i];
+            if (!object.used || !shape.used) continue;
+            if (shape.shape == components::ShapeType::Circle) {
+                drawCircle(gpu, object.pos, shape.radius, w.isStatic(i) ? pinned : palette[i & 3]);
+            } else {
+                const psyqo::Vec2 end = {object.pos.x + shape.pointB.x, object.pos.y + shape.pointB.y};
+                drawLine(gpu, object.pos, end, black);
+            }
         }
-        for (int i = 0; i < w.springCount; i++) {
-            drawLine(gpu, w.circles[w.springs[i].a].pos, w.circles[w.springs[i].b].pos, black);
+        for (int i = 0; i < World::kMaxSprings; i++) {
+            const auto& s = w.springs[i];
+            if (!s.used || !w.isValid(s.a) || !w.isValid(s.b)) continue;
+            drawLine(gpu, w.objects[s.a.index].pos, w.objects[s.b.index].pos, black);
         }
-        for (int i = 0; i < w.lineCount; i++) drawLine(gpu, w.lines[i].posA, w.lines[i].posB, black);
     }
 
   private:
@@ -39,16 +48,16 @@ class Renderer {
     psyqo::FixedPoint<> m_cos[kSegments];
     psyqo::FixedPoint<> m_sin[kSegments];
 
-    void drawCircle(psyqo::GPU& gpu, const shapes::Circle& c, psyqo::Color color) {
+    void drawCircle(psyqo::GPU& gpu, const psyqo::Vec2& pos, psyqo::FixedPoint<> radius, psyqo::Color color) {
         psyqo::Prim::Triangle tri(color);
-        tri.pointA = c.pos;
-        const int stride = c.radius > 8.0_fp ? 1 : 2;
-        const psyqo::Vec2 first = {c.pos.x + m_cos[0] * c.radius, c.pos.y + m_sin[0] * c.radius};
+        tri.pointA = pos;
+        const int stride = radius > 8.0_fp ? 1 : 2;
+        const psyqo::Vec2 first = {pos.x + m_cos[0] * radius, pos.y + m_sin[0] * radius};
         tri.pointC = first;
         for (int i = stride; i <= kSegments; i += stride) {
             const int k = i % kSegments;
             tri.pointB = tri.pointC;
-            const psyqo::Vec2 next = {c.pos.x + m_cos[k] * c.radius, c.pos.y + m_sin[k] * c.radius};
+            const psyqo::Vec2 next = {pos.x + m_cos[k] * radius, pos.y + m_sin[k] * radius};
             tri.pointC = next;
             gpu.sendPrimitive(tri);
         }

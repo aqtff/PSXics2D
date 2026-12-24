@@ -103,15 +103,13 @@ void Scene::handleInput() {
     if (cross) kick();
     if (square) world.gravityOn = !world.gravityOn;
  
-    const bool more = up && world.pairRestitution < 1.0_fp;
-    const bool less = down && world.pairRestitution > 0.0_fp;
-    if (more) world.pairRestitution += 0.25_fp;
-    if (less) world.pairRestitution -= 0.25_fp;
-    if (more || less) world.setBounciness(world.pairRestitution);
 }
  
 void Scene::kick() {
-    for (int i = 0; i < world.circleCount; i++) world.push(i, i & 1 ? 1.5_fp : -1.5_fp, -4.0_fp);
+    for (int i = 0; i < World::kMaxObjects; i++) {
+        if (!world.objects[i].used) continue;
+        world.push({uint8_t(i), world.objects[i].generation}, i & 1 ? 1.5_fp : -1.5_fp, -4.0_fp);
+    }
 }
  
 void Scene::frame() {
@@ -120,14 +118,15 @@ void Scene::frame() {
  
     // The marble machine's lift: from the bottom right back to the top left.
     if (demo == demos::kMarbleRun) {
-        for (int i = 0; i < world.circleCount; i++) {
-            auto& c = world.circles[i];
-            if (!c.pinned && c.pos.x > 295.0_fp && c.pos.y > 210.0_fp) {
-                world.teleport(i, point(16, 36));
+        for (int i = 0; i < World::kMaxObjects; i++) {
+            const auto& object = world.objects[i];
+            if (!object.used || world.isStatic(i)) continue;
+            if (object.pos.x > 295.0_fp && object.pos.y > 210.0_fp) {
+                world.teleport({uint8_t(i), object.generation}, point(16, 36));
             }
         }
     }
- 
+
     gpu().clear(white);
     renderer.draw(gpu(), world);
     drawText();
@@ -136,9 +135,7 @@ void Scene::frame() {
 void Scene::drawText() {
     physicsSim.m_font.print(gpu(), demos::kDemos[demo].title, {{.x = 6, .y = 4}}, textColor);
     physicsSim.m_font.print(gpu(), "X:kick SQ:gravity TRI:reset", {{.x = 8, .y = 24}}, textColor);
-    physicsSim.m_font.printf(gpu(), {{.x = 8, .y = 40}}, textColor, "Up/Down bounce: %d%%",
-                             static_cast<int>((world.pairRestitution * 100).integer()));
+
 }
  
 int main() { return physicsSim.run(); }
- 
