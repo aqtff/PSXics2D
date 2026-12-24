@@ -135,5 +135,5 @@ To add a scene, write a `void myScene(World&, psyqo::Trig<>&)` function, add an 
 The way circles are drawn is extremely inefficient: each one is built from up to 32 triangles, sent to the GPU one at a time. I was too lazy to do it better, and I'm going to work on it.
 
 ## Roadmap
-[ ] Rigid bodies
-[ ] Faster circle rendering
+- [ ] Rigid bodies
+- [ ] Faster circle rendering
