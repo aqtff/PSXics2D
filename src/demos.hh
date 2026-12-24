@@ -42,7 +42,7 @@ inline void trampoline(World& w, psyqo::Trig<>&) {
     addBox(w, 1, 22, 318, 238);
     w.addLine(point(1, 100), point(45, 145));
     w.addLine(point(318, 100), point(275, 145));
-    const int net = addRope(w, point(50, 150), point(20, 0), 12, 3.0_fp, 0.025_fp);
+    const int net = addRope(w, point(50, 150), point(20, 0), 12, 3.0_fp, 0.00625_fp);
     w.circles[net].pinned = w.circles[net + 11].pinned = true;
     for (int i = 0; i < 10; i++) {
         w.addCircle(point(75 + (i % 5) * 42 + (i / 5) * 12, 45 + (i / 5) * 30), 10.0_fp);
@@ -66,7 +66,7 @@ inline void wreckingBall(World& w, psyqo::Trig<>&) {
     w.addLine(point(168, 160), point(250, 160));
     w.addLine(point(90, 238), point(160, 205));
     w.addLine(point(160, 205), point(230, 238));
-    const int chain = addRope(w, point(160, 32), point(-22, 0), 6, 3.0_fp, 0.03_fp);
+    const int chain = addRope(w, point(160, 32), point(-22, 0), 6, 3.0_fp, 0.0075_fp);
     w.circles[chain].pinned = true;
     w.circles[chain].radius = 4.0_fp;
     w.circles[chain + 5].radius = 14.0_fp;
@@ -85,18 +85,18 @@ inline void zeroG(World& w, psyqo::Trig<>& trig) {
     w.addLine(point(195, 130), point(160, 165));
     w.addLine(point(160, 165), point(125, 130));
     w.addLine(point(125, 130), point(160, 95));
-    addGrid(w, point(30, 45), 4, 3, 24, 24, 6.0_fp, 0.01_fp, 0.008_fp, {1.25_fp, 0.75_fp});
+    addGrid(w, point(30, 45), 4, 3, 24, 24, 6.0_fp, 0.0025_fp, 0.002_fp, {1.25_fp, 0.75_fp});
     for (int i = 0; i < 3; i++) {  // spinning dumbbells
         const int x = 225 + i * 28;
         const int a = w.addCircle(point(x, 50), 7.0_fp, {-1.0_fp, 1.0_fp}, 1.0_fp);
         const int b = w.addCircle(point(x, 80), 7.0_fp, {0.5_fp, 1.0_fp}, 1.0_fp);
-        w.addSpring(a, b, 0.01_fp);
+        w.addSpring(a, b, 0.0025_fp);
     }
 }
 
 // A hanging sheet, pushed sideways so it swings.
 inline void cloth(World& w, psyqo::Trig<>&) {
-    const int sheet = addGrid(w, point(76, 60), 7, 4, 28, 24, 2.0_fp, 0.007_fp, 0.0_fp, {1.5_fp, 0.0_fp});
+    const int sheet = addGrid(w, point(76, 60), 7, 4, 28, 24, 2.0_fp, 0.00175_fp, 0.0_fp, {1.5_fp, 0.0_fp});
     for (int x = 0; x < 7; x += 3) {
         w.circles[sheet + x].pinned = true;
     }
@@ -108,7 +108,7 @@ inline void ropes(World& w, psyqo::Trig<>&) {
     addBox(w, 1, 22, 318, 238);
     for (int rope = 0; rope < 3; rope++) {
         const auto step = point((1 - rope) * 12, rope == 1 ? 14 : 3);
-        const int first = addRope(w, point(50 + rope * 110, 36), step, 8, 4.0_fp, 0.02_fp);
+        const int first = addRope(w, point(50 + rope * 110, 36), step, 8, 4.0_fp, 0.005_fp);
         w.circles[first].pinned = true;
     }
     for (int i = 0; i < 8; i++) w.addCircle(point(30 + i * 37, 220), 10.0_fp);

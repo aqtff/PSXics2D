@@ -41,7 +41,7 @@ struct World {
         shapes::Circle c;
         c.pos = pos;
         c.radius = radius;
-        c.vel = {velocity.x / substeps, velocity.y / substeps};
+        c.vel = {velocity.x / (substeps * 2), velocity.y / (substeps * 2)};  // 2 steps of the old size per frame
         c.restitution = restitution;
         c.edges = screenBounds ? shapes::Edges::Solid : shapes::Edges::None;
         c.floorY = floorY;
@@ -72,10 +72,10 @@ struct World {
     // Changes a velocity, in pixels per frame. Each axis is capped to avoid passing through walls.
     void push(int i, psyqo::FixedPoint<> vx, psyqo::FixedPoint<> vy) {
         if (i < 0 || i >= circleCount || circles[i].pinned) return;
-        const auto limit = 6.0_fp / substeps;
+        const auto limit = 3.0_fp / substeps;
         auto& v = circles[i].vel;
-        v.x += vx / substeps;
-        v.y += vy / substeps;
+        v.x += vx / (substeps * 2);
+        v.y += vy / (substeps * 2);
         if (v.x > limit) v.x = limit;
         if (v.x < -limit) v.x = -limit;
         if (v.y > limit) v.y = limit;

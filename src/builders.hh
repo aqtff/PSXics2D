@@ -64,9 +64,9 @@ inline int addBlob(World& w, psyqo::Trig<>& trig, psyqo::Vec2 p, int size, int r
     }
     for (int i = 0; i < ring; i++) {
         const int n = centre + 1 + i;
-        w.addSpring(centre, n, 0.008_fp);
-        w.addSpring(n, centre + 1 + (i + 1) % ring, 0.015_fp);
-        w.addSpring(n, centre + 1 + (i + 2) % ring, 0.008_fp);
+        w.addSpring(centre, n, 0.002_fp);
+        w.addSpring(n, centre + 1 + (i + 1) % ring, 0.00375_fp);
+        w.addSpring(n, centre + 1 + (i + 2) % ring, 0.002_fp);
     }
     return centre;
 }
