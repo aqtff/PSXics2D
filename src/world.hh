@@ -66,12 +66,13 @@ struct World {
 
     }
 
-    void addBody(objects::ObjectId obj){
+    void addBody(objects::ObjectId obj, psyqo::FixedPoint<> gravity = kGravity, psyqo::FixedPoint<> mass =1.0_fp){
         if (!isValid(obj)) return;
         bodies[obj.index].used = true;
         bodies[obj.index].type = components::BodyType::Dynamic;
         bodies[obj.index].vel = {0.0_fp ,0.0_fp };
-        bodies[obj.index].gravity = kGravity;
+        bodies[obj.index].gravity = gravity;
+        bodies[obj.index].invMass = (mass<=0.0_fp) ? 0.0_fp : 1.0_fp / mass;
     }
 
     void addCircleShape(objects::ObjectId obj, psyqo::FixedPoint<> radius = 9.0_fp,psyqo::FixedPoint<> restitution = 0.75_fp){
@@ -134,12 +135,12 @@ struct World {
 
         const auto force = (len - s.target) * s.stiffness;  // positive: too long, pull together
         const psyqo::Vec2 change = {n.x * force, n.y * force};
-        if (!staticA) bodies[i].vel += change;
-        if (!staticB) bodies[j].vel -= change;
+        if (!staticA) bodies[i].vel += change * bodies[i].invMass;
+        if (!staticB) bodies[j].vel -= change * bodies[j].invMass;
     }
 
-    // Circle against circle, both with the same mass.
-    // restitution 1: they swap normal speeds (elastic). 0: both end with the average.
+    // Circle against circle, split by inverse mass.
+    // restitution 1: elastic. 0: both end with the same normal speed.
     void collideCircles(uint8_t i, uint8_t j) {
         auto& objectA = objects[i];
         auto& objectB  = objects[j];
@@ -151,7 +152,6 @@ struct World {
         bool staticB = (bodyB.type==components::BodyType::Static || !bodyB.used);
 
         const psyqo::Vec2 between = {objectA.pos.x - objectB.pos.x, objectA.pos.y - objectB.pos.y};
-        if (staticA && staticB) return;
         const auto minDist = shapeA.radius + shapeB.radius;
         if (between.x >= minDist || -between.x >= minDist) return;
         if (between.y >= minDist || -between.y >= minDist) return;
@@ -165,10 +165,18 @@ struct World {
         if (dist >= minDist) return;
         const auto restitution = (shapeA.restitution + shapeB.restitution) / 2;
 
-        // Separate them, half each. A static circle stays put, so the other takes it all.
+        const auto invA = staticA ? 0.0_fp : bodyA.invMass;
+        const auto invB = staticB ? 0.0_fp : bodyB.invMass;
+        const auto total = invA + invB;
+        if (total == 0.0_fp) return;
+
+        const auto ShareA = invA / total;
+        const auto ShareB = invB / total;   
+
+        // Separate them, The lighter circle moves more.
         const auto overlap = minDist - dist;
-        const auto pushA = staticA ? 0.0_fp : staticB ? overlap : overlap / 2;
-        const auto pushB = staticA ? overlap : staticB ? 0.0_fp : overlap / 2;
+        const auto pushA =  overlap * ShareA;
+        const auto pushB = overlap * ShareB;
         objectA.pos.x += n.x * pushA;
         objectA.pos.y += n.y * pushA;
         objectB.pos.x -= n.x * pushB;
@@ -180,20 +188,14 @@ struct World {
         if (vn >= 0.0_fp) return;
 
         const psyqo::Vec2 tangent = {n.y, -n.x};
-        const auto jn = vn * (1.0_fp + restitution) / 2;
-        const auto jt = dot(rel, tangent) * kFriction / 2;
+        const auto jn = vn * (1.0_fp + restitution);
+        const auto jt = dot(rel, tangent) * kFriction;
         const psyqo::Vec2 change = {n.x * jn + tangent.x * jt, n.y * jn + tangent.y * jt};
 
-        if (staticA) {
-            bodyB.vel += change;
-            bodyB.vel += change;
-        } else if (staticB) {
-            bodyA.vel -= change;
-            bodyA.vel -= change;
-        } else {
-            bodyA.vel -= change;
-            bodyB.vel += change;
-        }
+
+        bodyA.vel -= change * ShareA;
+        bodyB.vel += change * ShareB;
+ 
     }    
 
     void collideLine(uint8_t i, uint8_t j) {

@@ -44,6 +44,7 @@ namespace components {
       BodyType type = BodyType::Dynamic;
       psyqo::Vec2 vel = {0.0_fp ,0.0_fp };
       psyqo::FixedPoint<> gravity = kGravity;
+      psyqo::FixedPoint<> invMass = 1;
       
       void integrate(psyqo::Vec2& pos, int substeps, bool gravityOn){
          vel.y += gravityOn ? gravity / (substeps * substeps) : psyqo::FixedPoint<>();

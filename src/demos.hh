@@ -129,19 +129,27 @@ inline void twoGravs(World& w, psyqo::Trig<>&) {
     if (w.isValid(heavy)) w.bodies[heavy.index].gravity = 0.5_fp;
 }
 
+// A heavy ball (mass 4) rolls into a light one (mass 1).
+inline void mass(World& w, psyqo::Trig<>&) {
+    addBox(w, 1, 22, 318, 238);
+    const auto heavy = addBall(w, point(60, 218), 20.0_fp, {2.0_fp, 0.0_fp}, 0.9_fp);
+    addBall(w, point(180, 226), 12.0_fp, {0.0_fp, 0.0_fp}, 0.9_fp);
+    if (w.isValid(heavy)) w.bodies[heavy.index].invMass = 0.25_fp;  // 1 / 4
+}
+
 struct Demo {
     const char* title;
     void (*setup)(World&, psyqo::Trig<>&);
 };
 
-enum { kBallPit, kMarbleRun, kTrampoline, kJelly, kWrecking, kZeroG, kCloth, kRopes, kSoftBodies, kTwoGravs, kDemoCount};
+enum { kBallPit, kMarbleRun, kTrampoline, kJelly, kWrecking, kZeroG, kCloth, kRopes, kSoftBodies, kTwoGravs, kMass, kDemoCount};
 
 constexpr Demo kDemos[kDemoCount] = {
     {"1 - Ball Pit", ballPit},           {"2 - Marble Machine", marbleRun},
     {"3 - Trampoline Net", trampoline},  {"4 - Jelly Playground", jellyPlayground},
     {"5 - Wrecking Ball", wreckingBall}, {"6 - Zero-G Chaos", zeroG},
     {"7 - Cloth", cloth},                {"8 - Ropes", ropes},
-    {"9 - Soft Bodies", softBodies}, {"10 - Two gravities", twoGravs}
+    {"9 - Soft Bodies", softBodies}, {"10 - Two gravities", twoGravs} , {"11 - Mass", mass}
 };
 
 inline void load(int index, World& w, psyqo::Trig<>& trig) {
