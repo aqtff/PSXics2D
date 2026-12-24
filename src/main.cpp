@@ -115,17 +115,6 @@ void Scene::kick() {
 void Scene::frame() {
     handleInput();
     world.step();
- 
-    // The marble machine's lift: from the bottom right back to the top left.
-    if (demo == demos::kMarbleRun) {
-        for (int i = 0; i < World::kMaxObjects; i++) {
-            const auto& object = world.objects[i];
-            if (!object.used || world.isStatic(i)) continue;
-            if (object.pos.x > 295.0_fp && object.pos.y > 210.0_fp) {
-                world.teleport({uint8_t(i), object.generation}, point(16, 36));
-            }
-        }
-    }
 
     gpu().clear(white);
     renderer.draw(gpu(), world);

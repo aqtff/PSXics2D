@@ -20,43 +20,40 @@ inline void ballPit(World& w, psyqo::Trig<>&) {
     }
 }
 
-// Balls run down the ramps; main.cpp lifts them back to the top.
-inline void marbleRun(World& w, psyqo::Trig<>&) {
+// The second ball has four times the gravity of the first.
+inline void grav(World& w, psyqo::Trig<>&) {
     addBox(w, 1, 22, 318, 238);
-    addLine(w, point(1, 70), point(200, 100));
-    addLine(w, point(318, 125), point(120, 155));
-    addLine(w, point(1, 180), point(170, 205));
-    addLine(w, point(1, 222), point(318, 237));
-    addPeg(w, point(260, 88), 9.0_fp);
-    addPeg(w, point(60, 130), 9.0_fp);
-    addPeg(w, point(250, 190), 9.0_fp);
-    for (int i = 0; i < 12; i++) {
-        addBall(w, point(16 + (i % 6) * 24, 36 + (i / 6) * 18), 7.0_fp);
-    }
+    addBall(w, point(106, 40), 10.0_fp);
+    const auto heavy = addBall(w, point(212, 40), 10.0_fp);
+    if (w.isValid(heavy)) w.bodies[heavy.index].gravity = 0.5_fp;
 }
 
-// A net of springs hung between two anchors catches falling balls.
-inline void trampoline(World& w, psyqo::Trig<>&) {
+// A heavy ball (mass 4) rolls into a light one (mass 1).
+inline void mass(World& w, psyqo::Trig<>&) {
     addBox(w, 1, 22, 318, 238);
-    addLine(w, point(1, 100), point(45, 145));
-    addLine(w, point(318, 100), point(275, 145));
-    objects::ObjectId net[12];
-    if (addRope(w, point(50, 150), point(20, 0), 12, 3.0_fp, 0.00625_fp, net)) {
-        makeStatic(w, net[0]);
-        makeStatic(w, net[11]);
-    }
-    for (int i = 0; i < 10; i++) {
-        addBall(w, point(75 + (i % 5) * 42 + (i / 5) * 12, 45 + (i / 5) * 30), 10.0_fp);
-    }
+    const auto heavy = addBall(w, point(60, 218), 20.0_fp, {2.0_fp, 0.0_fp}, 0.9_fp);
+    addBall(w, point(180, 226), 12.0_fp, {0.0_fp, 0.0_fp}, 0.9_fp);
+    if (w.isValid(heavy)) w.bodies[heavy.index].invMass = 0.25_fp;  // 1 / 4
 }
 
-inline void jellyPlayground(World& w, psyqo::Trig<>& trig) {
+inline void springs(World& w, psyqo::Trig<>&) {
     addBox(w, 1, 22, 318, 238);
-    addLine(w, point(1, 120), point(120, 165));
-    addLine(w, point(318, 150), point(200, 195));
-    addBlob(w, trig, point(55, 60), 28, 8, {1.0_fp, 0.0_fp});
-    addBlob(w, trig, point(250, 65), 28, 8, {-1.0_fp, 0.0_fp});
-    for (int i = 0; i < 5; i++) addBall(w, point(110 + i * 24, 40), 8.0_fp, {0.0_fp, 0.0_fp}, 0.5_fp);
+    const auto a = addBall(w, point(300, 50), 9.0_fp, {0.0_fp, 0.0_fp}, 1.0_fp);
+    const auto b = addBall(w, point(300, 100), 9.0_fp, {0.0_fp, 0.0_fp}, 1.0_fp);
+    w.addSpring(a, b, 0.0025_fp);
+
+    addLine(w, point(1, 150), point(318, 90));
+}
+
+// Three swinging ropes that hit each other and a floor full of balls.
+inline void ropes(World& w, psyqo::Trig<>&) {
+    addBox(w, 1, 22, 318, 238);
+    for (int rope = 0; rope < 3; rope++) {
+        const auto step = point((1 - rope) * 12, rope == 1 ? 14 : 3);
+        objects::ObjectId nodes[8];
+        if (addRope(w, point(50 + rope * 110, 36), step, 8, 4.0_fp, 0.005_fp, nodes)) makeStatic(w, nodes[0]);
+    }
+    for (int i = 0; i < 4; i++) addBall(w, point(45 + i * 77, 220), 10.0_fp);
 }
 
 // A ball on a chain swings into a pyramid of balls on a shelf.
@@ -78,6 +75,36 @@ inline void wreckingBall(World& w, psyqo::Trig<>&) {
     }
 }
 
+// A net of springs hung between two anchors catches falling balls.
+inline void trampoline(World& w, psyqo::Trig<>&) {
+    addBox(w, 1, 22, 318, 238);
+    addLine(w, point(1, 100), point(45, 145));
+    addLine(w, point(318, 100), point(275, 145));
+    objects::ObjectId net[12];
+    if (addRope(w, point(50, 150), point(20, 0), 12, 3.0_fp, 0.00625_fp, net)) {
+        makeStatic(w, net[0]);
+        makeStatic(w, net[11]);
+    }
+    for (int i = 0; i < 10; i++) {
+        addBall(w, point(75 + (i % 5) * 42 + (i / 5) * 12, 45 + (i / 5) * 30), 10.0_fp);
+    }
+}
+
+// A hanging sheet, pushed sideways so it swings.
+inline void cloth(World& w, psyqo::Trig<>&) {
+    objects::ObjectId sheet[28];
+    if (addGrid(w, point(76, 60), 7, 4, 28, 24, 2.0_fp, 0.00175_fp, sheet, 0.0_fp, {1.5_fp, 0.0_fp})) {
+        for (int x = 0; x < 7; x += 3) makeStatic(w, sheet[x]);
+    }
+}
+
+// A big and a small jelly falling onto the floor.
+inline void softBodies(World& w, psyqo::Trig<>& trig) {
+    addBox(w, 1, 22, 318, 238);
+    addBlob(w, trig, point(80, 90), 40, 10, {0.35_fp, 0.0_fp});
+    addBlob(w, trig, point(240, 75), 28, 8, {-0.5_fp, 0.0_fp});
+}
+
 inline void zeroG(World& w, psyqo::Trig<>& trig) {
     w.gravityOn = false;
     addBox(w, 1, 22, 318, 238);
@@ -95,61 +122,16 @@ inline void zeroG(World& w, psyqo::Trig<>& trig) {
     }
 }
 
-// A hanging sheet, pushed sideways so it swings.
-inline void cloth(World& w, psyqo::Trig<>&) {
-    objects::ObjectId sheet[28];
-    if (addGrid(w, point(76, 60), 7, 4, 28, 24, 2.0_fp, 0.00175_fp, sheet, 0.0_fp, {1.5_fp, 0.0_fp})) {
-        for (int x = 0; x < 7; x += 3) makeStatic(w, sheet[x]);
-    }
-}
-
-// Three swinging ropes that hit each other and a floor full of balls.
-inline void ropes(World& w, psyqo::Trig<>&) {
-    addBox(w, 1, 22, 318, 238);
-    for (int rope = 0; rope < 3; rope++) {
-        const auto step = point((1 - rope) * 12, rope == 1 ? 14 : 3);
-        objects::ObjectId nodes[8];
-        if (addRope(w, point(50 + rope * 110, 36), step, 8, 4.0_fp, 0.005_fp, nodes)) makeStatic(w, nodes[0]);
-    }
-    for (int i = 0; i < 4; i++) addBall(w, point(45 + i * 77, 220), 10.0_fp);
-}
-
-// A big and a small jelly falling onto the floor.
-inline void softBodies(World& w, psyqo::Trig<>& trig) {
-    addBox(w, 1, 22, 318, 238);
-    addBlob(w, trig, point(80, 90), 40, 10, {0.35_fp, 0.0_fp});
-    addBlob(w, trig, point(240, 75), 28, 8, {-0.5_fp, 0.0_fp});
-}
-
-// The second ball has four times the gravity of the first.
-inline void twoGravs(World& w, psyqo::Trig<>&) {
-    addBox(w, 1, 22, 318, 238);
-    addBall(w, point(106, 40), 10.0_fp);
-    const auto heavy = addBall(w, point(212, 40), 10.0_fp);
-    if (w.isValid(heavy)) w.bodies[heavy.index].gravity = 0.5_fp;
-}
-
-// A heavy ball (mass 4) rolls into a light one (mass 1).
-inline void mass(World& w, psyqo::Trig<>&) {
-    addBox(w, 1, 22, 318, 238);
-    const auto heavy = addBall(w, point(60, 218), 20.0_fp, {2.0_fp, 0.0_fp}, 0.9_fp);
-    addBall(w, point(180, 226), 12.0_fp, {0.0_fp, 0.0_fp}, 0.9_fp);
-    if (w.isValid(heavy)) w.bodies[heavy.index].invMass = 0.25_fp;  // 1 / 4
-}
-
 struct Demo {
     const char* title;
     void (*setup)(World&, psyqo::Trig<>&);
 };
 
-enum { kBallPit, kMarbleRun, kTrampoline, kJelly, kWrecking, kZeroG, kCloth, kRopes, kSoftBodies, kTwoGravs, kMass, kDemoCount};
+enum { kBallPit, kGrav, kMass, kSprings, kRopes, kWreckingBall, kTrampoline, kCloth, kSoftBodies, kZeroG, kDemoCount};
 
-constexpr Demo kDemos[kDemoCount] = {
-    {"1 - Ball Pit", ballPit},           {"2 - Marble Machine", marbleRun},
-    {"3 - Trampoline Net", trampoline},  {"4 - Jelly Playground", jellyPlayground},
-    {"5 - Wrecking Ball", wreckingBall}, {"6 - Zero-G Chaos", zeroG},
-    {"7 - Cloth", cloth},                {"8 - Ropes", ropes},
-    {"9 - Soft Bodies", softBodies}, {"10 - Two gravities", twoGravs} , {"11 - Mass", mass}
+constexpr Demo kDemos[kDemoCount] = {{"1 - Ball Pit", ballPit}, {"2 - Different gravity", grav},
+{"3 - Different mass", mass}, {"4 - Springs", springs}, {"5 - Ropes", ropes}, {"6 - Wrecking ball", wreckingBall},
+{"6 - Trampoline", trampoline}, {"7 - Cloth", cloth}, {"8 - Soft bodies", softBodies}, {"9 - Zero Gravity", zeroG}
 };
 
 inline void load(int index, World& w, psyqo::Trig<>& trig) {
