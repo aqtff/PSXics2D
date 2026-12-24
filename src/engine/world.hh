@@ -114,13 +114,17 @@ struct World {
         }
     }
 
+    // Pulls or pushes two bodies so their distance gets back to the spring's target length.
+    // Only velocities change; positions are updated later by integrate().
     void applySpring(Spring& s) {
+        // Remove the spring if one of its ends no longer exists.
         if (!isValid(s.a) || !isValid(s.b)) {
             s.used = false;
             return;
         }
-
         const uint8_t i = s.a.index, j = s.b.index;
+
+        // Static ends don't move, so their velocity counts as zero.
         const bool staticA = isStatic(i), staticB = isStatic(j);
         const psyqo::Vec2 zero = {0.0_fp, 0.0_fp};
         const psyqo::Vec2 velA = staticA ? zero : bodies[i].vel;
@@ -135,15 +139,19 @@ struct World {
         psyqo::FixedPoint<> len;
         if (!normalize(d, n, len)) return;
 
+        // force > 0: stretched, pull together. force < 0: compressed, push apart.
         const auto force = (len - s.target) * s.stiffness;  // positive: too long, pull together
         const psyqo::Vec2 change = {n.x * force, n.y * force};
+
+        // invMass makes lighter bodies react more.
         if (!staticA) bodies[i].vel += change * bodies[i].invMass;
         if (!staticB) bodies[j].vel -= change * bodies[j].invMass;
     }
 
-    // Circle against circle, split by inverse mass.
-    // restitution 1: elastic. 0: both end with the same normal speed.
+    // Resolves a collision between two circles: separates them, then changes their velocities.
     void collideCircles(uint8_t i, uint8_t j) {
+
+        // Object components references
         auto& objectA = objects[i];
         auto& objectB  = objects[j];
         auto& bodyA = bodies[i];
@@ -153,13 +161,18 @@ struct World {
         bool staticA = (bodyA.type==BodyType::Static || !bodyA.used);
         bool staticB = (bodyB.type==BodyType::Static || !bodyB.used);
 
+        // Vector from B's centre to A's centre.
         const psyqo::Vec2 between = {objectA.pos.x - objectB.pos.x, objectA.pos.y - objectB.pos.y};
         const auto minDist = shapeA.radius + shapeB.radius;
+
+        // Cheap check: too far apart on one axis means they can't touch.
         if (between.x >= minDist || -between.x >= minDist) return;
         if (between.y >= minDist || -between.y >= minDist) return;
 
         psyqo::Vec2 n;
         psyqo::FixedPoint<> dist;
+
+        // n: collision normal (B to A). dist: distance between centres.
         if (!normalize(between, n, dist)) {  // same centre: pick any direction
             n = {1.0_fp, 0.0_fp};
             dist = 0.0_fp;
@@ -172,6 +185,7 @@ struct World {
         const auto total = invA + invB;
         if (total == 0.0_fp) return;
 
+        // How much of the correction each body takes (heavier takes less).
         const auto ShareA = invA / total;
         const auto ShareB = invB / total;   
 
@@ -184,12 +198,16 @@ struct World {
         objectB.pos.x -= n.x * pushB;
         objectB.pos.y -= n.y * pushB;
 
-        // Work with the speed of a relative to b.
+        // Velocity of A as seen from B.
         const psyqo::Vec2 rel = {bodyA.vel.x - bodyB.vel.x, bodyA.vel.y - bodyB.vel.y};
         const auto vn = dot(rel, n);
+
+        // Already moving apart: nothing to bounce
         if (vn >= 0.0_fp) return;
 
         const psyqo::Vec2 tangent = {n.y, -n.x};
+
+        // jn: bounce along the normal. jt: friction along the tangent.
         const auto jn = vn * (1.0_fp + restitution);
         const auto jt = dot(rel, tangent) * kFriction;
         const psyqo::Vec2 change = {n.x * jn + tangent.x * jt, n.y * jn + tangent.y * jt};
@@ -200,7 +218,9 @@ struct World {
  
     }    
 
+    // Resolves a collision between a moving circle (i) and a line segment (j).
     void collideLine(uint8_t i, uint8_t j) {
+
         auto& body = bodies[i];
         if (!body.used || body.type == BodyType::Static) return;
 
@@ -212,7 +232,7 @@ struct World {
         const psyqo::Vec2 a = objects[j].pos;
         const psyqo::Vec2 b = {a.x + line.pointB.x, a.y + line.pointB.y};
 
-        // Quick rejection: outside the segment's bounding box.
+        // Skip if the circle is outside the segment's bounding box.
         const bool xUp = a.x < b.x, yUp = a.y < b.y;
         if (pos.x + radius < (xUp ? a.x : b.x)) return;
         if (pos.x - radius > (xUp ? b.x : a.x)) return;
@@ -224,23 +244,32 @@ struct World {
         if (len == 0.0_fp) return;
 
         psyqo::Vec2 rel = {pos.x - a.x, pos.y - a.y};
+
+        // Distance travelled along the line, measured from point a.
         const auto along = dot(rel, dir);
 
         psyqo::Vec2 n;
         psyqo::FixedPoint<> dist;
+
+        // Middle of the segment: the normal is perpendicular to the line.
         if (along > 0.0_fp && along < len) {
             n = {dir.y, -dir.x};
             dist = dot(rel, n);
+
+            // The circle is on the other side: flip the normal towards it.
             if (dist < 0.0_fp) {
                 n = {-n.x, -n.y};
                 dist = -dist;
             }
+
+        // Past an end: the normal goes from that end point to the circle.
         } else {
             if (along >= len) rel = {pos.x - b.x, pos.y - b.y};
             if (!normalize(rel, n, dist)) return;
         }
         if (dist >= radius) return;
 
+        // Push the circle out so it only touches the line.
         const auto overlap = radius - dist;
         pos.x += n.x * overlap;
         pos.y += n.y * overlap;
@@ -250,6 +279,8 @@ struct World {
 
         const psyqo::Vec2 tangent = {n.y, -n.x};
         const auto restitution = (circle.restitution + line.restitution) / 2;
+
+        // Bounce (jn) and friction (jt).
         const auto jn = -vn * (1.0_fp + restitution);
         const auto jt = dot(body.vel, tangent) * kFriction;
 
