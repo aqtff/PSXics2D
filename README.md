@@ -2,29 +2,25 @@
 
 A 2D physics engine for the original PlayStation, built with [PSYQo](https://github.com/pcsx-redux/nugget).
 
-> **Early development.** The project is just getting started: expect bugs and API changes. **Rigid bodies are still in progress and are not available yet.**
+> **Early development.** Expect bugs and API changes. **Rigid bodies are still in progress.**
 
 ## Features
 
-- Circles and line segments
+- Objects with components: a body and a collision shape
 - Circle–circle and circle–line collisions
-- Gravity, friction and restitution (bounciness)
+- Gravity (per body), friction and restitution
 - Springs, for chains, ropes, cloth and soft bodies
-- Pinned circles for anchors and bumpers
+- Safe object handles, so you can destroy objects at runtime
+- Fixed-point math, no dynamic memory
 
 ## Building
 
-You need a MIPS toolchain, `make` and [nugget](https://github.com/pcsx-redux/nugget) in `third_party/nugget`.
+You need a MIPS toolchain, `make` and nugget in `third_party/nugget`.
 
+```bash
+make clean
+make BUILD=ReleaseFast
 ```
-project/
-├── Makefile
-├── src/            engine, demos and main.cpp
-└── third_party/
-    └── nugget/
-```
-
-Then run `make` from the project root.
 
 ## Quick start
 
@@ -37,103 +33,105 @@ using namespace psyqo::fixed_point_literals;
 World world;
 Renderer renderer;
 
-// Once, at startup (trig is a psyqo::Trig<>)
+// Once (trig is a psyqo::Trig<>)
 renderer.init(trig);
 addBox(world, 1, 22, 318, 238);
-world.addCircle(point(100, 60), 10.0_fp);
+addBall(world, point(100, 60), 10.0_fp);
 
 // Every frame
 world.step();
 renderer.draw(gpu(), world);
 ```
 
-## Adding things
+## Objects and components
 
-Positions are in pixels and velocities in pixels per frame.
-
-### Basic objects
+`create` returns an `ObjectId`, a handle to an empty object. Add what it needs:
 
 ```cpp
-// position, radius, velocity, restitution (the last two are optional)
-int ball = world.addCircle(point(100, 60), 10.0_fp, {1.5_fp, 0.0_fp}, 0.8_fp);
+auto ball = world.create(point(100, 60));
+world.addBody(ball);                          // makes it move
+world.addCircleShape(ball, 10.0_fp, 0.8_fp);  // radius, restitution
 
-world.addLine(point(20, 180), point(200, 210));           // wall or ramp
-int anchor = world.addPinned(point(160, 40), 4.0_fp);     // never moves
-world.addSpring(anchor, ball, 0.02_fp);                   // current distance = rest length
+auto floor = world.create(point(20, 200));
+world.addLineShape(floor, point(280, 0));     // end point, relative to the object
 ```
 
-### Ready-made shapes
+| Object has | Behaviour |
+|---|---|
+| Shape and body | Moves and collides |
+| Shape only | Static wall or bumper |
+| Body only | Moves, collides with nothing |
+
 
 ```cpp
-// Box outline: left, top, right, bottom
+world.push(ball, 1.0_fp, -4.0_fp);       // add velocity (capped)
+world.teleport(ball, point(50, 50));     // move and stop
+world.bodies[ball.index].gravity = 0.5_fp;  // default is 0.125
+world.addSpring(ball, other, 0.0025_fp);    // current distance = rest length
+world.destroy(ball);
+world.isValid(ball);                      // false from now on
+```
+
+Check `isValid` before using `bodies` or `collisionShapes` directly.
+
+## Builders
+
+These where mostly used for the demos, but feel free to use them
+
+```cpp
+addBall(world, point(60, 60), 8.0_fp);
+addPeg(world, point(160, 150), 14.0_fp);                 // static circle
+addLine(world, point(20, 180), point(200, 210));
 addBox(world, 20, 40, 300, 220);
 
-// Any polygon
-const psyqo::Vec2 triangle[] = {point(100, 200), point(160, 140), point(220, 200)};
-addPolygon(world, triangle, 3);
+objects::ObjectId rope[8];
+if (addRope(world, point(60, 50), point(12, 0), 8, 3.0_fp, 0.005_fp, rope)) {
+    makeStatic(world, rope[0]);
+}
 
-// Rope: start, step between nodes, count, radius, stiffness
-int rope = addRope(world, point(60, 50), point(12, 0), 8, 3.0_fp, 0.02_fp);
-world.circles[rope].pinned = true;
+objects::ObjectId block[12];                             // 4 x 3 soft block
+addGrid(world, point(150, 60), 4, 3, 24, 24, 6.0_fp, 0.0025_fp, block, 0.002_fp);
 
-// Grid: origin, columns, rows, spacing x/y, radius, stiffness, diagonal stiffness
-addGrid(world, point(150, 60), 4, 3, 24, 24, 6.0_fp, 0.01_fp, 0.008_fp);  // soft block
-addGrid(world, point(70, 50), 7, 4, 28, 24, 2.0_fp, 0.007_fp);            // cloth
-
-// Round soft body: centre, size, nodes in the ring
-addBlob(world, trig, point(80, 120), 28, 8);
+addBlob(world, trig, point(80, 120), 28, 8);             // round soft body
 ```
-
-A shape that does not fit in the circle limit is not added and returns `-1`.
-
-### Interaction and settings
-
-```cpp
-world.push(ball, 1.0_fp, -4.0_fp);      // change velocity
-world.teleport(ball, point(50, 50));    // move and stop
-world.setBounciness(0.5_fp);
-world.gravityOn = false;
-world.clear();                          // remove everything, restore defaults
-```
-
-By default a world uses 8 substeps, circle collisions and solid screen edges. Change `substeps`, `floorY` and `screenBounds` before adding circles.
 
 ## Demos
 
-`demos.hh` has nine scenes that show what the engine can do. It is not needed to use the engine.
+`demos.hh` has ten example scenes. The engine does not need it.
 
 | Button | Action |
 |---|---|
 | Left / Right | Change scene |
-| Up / Down | Change bounciness |
 | Cross | Kick everything |
 | Square | Toggle gravity |
 | Triangle | Reset scene |
-
-To add a scene, write a `void myScene(World&, psyqo::Trig<>&)` function, add an identifier before `kDemoCount` and add its entry to `kDemos` in the same position.
 
 ## Source files
 
 | File | Contents |
 |---|---|
-| `engine.hh` | The single include for your project |
-| `world.hh` | `World`, the simulation |
-| `shapes.hh` | `Line`, `Circle`, `Spring` and collisions |
-| `builders.hh` | Ready-made shapes |
+| `engine.hh` | Single include for your project |
+| `objects.hh` | Handles, objects, springs and components |
+| `world.hh` | The simulation |
+| `builders.hh` | Ready-made objects and shapes |
 | `render.hh` | Drawing |
 | `math.hh`, `physics.hh` | Math helpers and constants |
 | `demos.hh`, `main.cpp` | Demo program |
 
 ## Limits
 
-- 32 circles, 12 lines and 64 springs per world (editable in `world.hh`; keep circles under 256).
+- 32 objects (lines count too) and 64 springs per world.
 - All circles have the same mass.
-- Very fast or very small objects can pass through lines.
-- Springs that are too stiff make the simulation unstable.
+- There are no screen edges: anything that gets past a wall keeps going.
+- The simulation advances per frame, so a lower frame rate means slower motion.
 
 ## Known issues
-The way circles are drawn is extremely inefficient: each one is built from up to 32 triangles, sent to the GPU one at a time. I was too lazy to do it better, and I'm going to work on it.
+
+- Some demos run below 60 FPS (around 45) since the move to objects and components.
+- The way circles are drawn is somewhat inefficient. I was too lazy to do it better, and I'm going to work on it.
 
 ## Roadmap
+
 - [ ] Rigid bodies
-- [ ] Faster circle rendering
+- [ ] Sprites and other components
+- [ ] Better performance
