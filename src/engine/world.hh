@@ -1,11 +1,13 @@
 #pragma once
 
-#include "common/syscalls/syscalls.h"
-#include "objects.hh"
-#include "physics.hh"
-#include <cstdint>
+#include <stdint.h>
 
-namespace physics {
+#include "config.hh"
+#include "math.hh"
+#include "objects.hh"
+
+namespace engine {
+using namespace psyqo::fixed_point_literals;
 
 // Everything one demo simulates. Fixed-size arrays, no dynamic memory.
 struct World {
@@ -14,10 +16,10 @@ struct World {
     static constexpr uint8_t kInvalid = 255;
 
 
-    objects::Object objects[kMaxObjects];
-    objects::Spring springs[kMaxSprings];
-    components::Body bodies[kMaxObjects];
-    components::CollisionShape collisionShapes[kMaxObjects];
+    Object objects[kMaxObjects];
+    Spring springs[kMaxSprings];
+    Body bodies[kMaxObjects];
+    CollisionShape collisionShapes[kMaxObjects];
 
     int substeps = 8;
     bool gravityOn = true;
@@ -36,7 +38,7 @@ struct World {
         screenBounds = true;
     }
 
-    objects::ObjectId create(psyqo::Vec2 pos) {
+    ObjectId create(psyqo::Vec2 pos) {
         for (int i = 0; i < kMaxObjects; i++) {
             if (objects[i].used) continue;   
 
@@ -47,7 +49,7 @@ struct World {
         return {kInvalid, 0};               
     }
 
-    bool isValid(const objects::ObjectId obj) const {
+    bool isValid(const ObjectId obj) const {
         if (obj.index>=kMaxObjects) return false;
         if (!objects[obj.index].used) return false;
         if (obj.generation!=objects[obj.index].generation) return false;
@@ -56,7 +58,7 @@ struct World {
 
     }
 
-    void destroy(objects::ObjectId obj) {
+    void destroy(ObjectId obj) {
         if (!isValid(obj)) return;
         objects[obj.index].used = false;
         bodies[obj.index].used = false;
@@ -66,28 +68,28 @@ struct World {
 
     }
 
-    void addBody(objects::ObjectId obj, psyqo::FixedPoint<> gravity = kGravity, psyqo::FixedPoint<> mass =1.0_fp){
+    void addBody(ObjectId obj, psyqo::FixedPoint<> gravity = kGravity, psyqo::FixedPoint<> mass =1.0_fp){
         if (!isValid(obj)) return;
         bodies[obj.index].used = true;
-        bodies[obj.index].type = components::BodyType::Dynamic;
+        bodies[obj.index].type = BodyType::Dynamic;
         bodies[obj.index].vel = {0.0_fp ,0.0_fp };
         bodies[obj.index].gravity = gravity;
         bodies[obj.index].invMass = (mass<=0.0_fp) ? 0.0_fp : 1.0_fp / mass;
     }
 
-    void addCircleShape(objects::ObjectId obj, psyqo::FixedPoint<> radius = 9.0_fp,psyqo::FixedPoint<> restitution = 0.75_fp){
+    void addCircleShape(ObjectId obj, psyqo::FixedPoint<> radius = 9.0_fp,psyqo::FixedPoint<> restitution = 0.75_fp){
         if (!isValid(obj)) return;
         collisionShapes[obj.index].used = true;
-        collisionShapes[obj.index].shape = components::ShapeType::Circle;
+        collisionShapes[obj.index].shape = ShapeType::Circle;
         collisionShapes[obj.index].restitution = restitution;
         collisionShapes[obj.index].radius = radius;
         
     }
 
-    void addLineShape(objects::ObjectId obj, psyqo::Vec2 pointB = {10.0_fp ,0.0_fp },psyqo::FixedPoint<> restitution = 0.75_fp){
+    void addLineShape(ObjectId obj, psyqo::Vec2 pointB = {10.0_fp ,0.0_fp },psyqo::FixedPoint<> restitution = 0.75_fp){
         if (!isValid(obj)) return;
         collisionShapes[obj.index].used = true;
-        collisionShapes[obj.index].shape = components::ShapeType::Line;
+        collisionShapes[obj.index].shape = ShapeType::Line;
         collisionShapes[obj.index].restitution = restitution;
         collisionShapes[obj.index].pointB = pointB;
         auto& shape = collisionShapes[obj.index];
@@ -96,10 +98,10 @@ struct World {
     }
 
     bool isStatic(uint8_t i) const {
-        return !bodies[i].used || bodies[i].type == components::BodyType::Static;
+        return !bodies[i].used || bodies[i].type == BodyType::Static;
     }
 
-    void addSpring(objects::ObjectId a, objects::ObjectId b, psyqo::FixedPoint<> stiffness) {
+    void addSpring(ObjectId a, ObjectId b, psyqo::FixedPoint<> stiffness) {
         if (!isValid(a) || !isValid(b) || a.index == b.index) return;
 
         for (int i = 0; i < kMaxSprings; i++) {
@@ -112,7 +114,7 @@ struct World {
         }
     }
 
-    void applySpring(objects::Spring& s) {
+    void applySpring(Spring& s) {
         if (!isValid(s.a) || !isValid(s.b)) {
             s.used = false;
             return;
@@ -148,8 +150,8 @@ struct World {
         auto& bodyB = bodies[j];
         auto& shapeA = collisionShapes[i];
         auto& shapeB  = collisionShapes[j];
-        bool staticA = (bodyA.type==components::BodyType::Static || !bodyA.used);
-        bool staticB = (bodyB.type==components::BodyType::Static || !bodyB.used);
+        bool staticA = (bodyA.type==BodyType::Static || !bodyA.used);
+        bool staticB = (bodyB.type==BodyType::Static || !bodyB.used);
 
         const psyqo::Vec2 between = {objectA.pos.x - objectB.pos.x, objectA.pos.y - objectB.pos.y};
         const auto minDist = shapeA.radius + shapeB.radius;
@@ -200,7 +202,7 @@ struct World {
 
     void collideLine(uint8_t i, uint8_t j) {
         auto& body = bodies[i];
-        if (!body.used || body.type == components::BodyType::Static) return;
+        if (!body.used || body.type == BodyType::Static) return;
 
         auto& pos = objects[i].pos;
         const auto& circle = collisionShapes[i];
@@ -256,7 +258,7 @@ struct World {
     }
 
     // Changes a velocity, in pixels per frame. Each axis is capped to avoid passing through walls.
-    void push(objects::ObjectId obj, psyqo::FixedPoint<> vx, psyqo::FixedPoint<> vy) {
+    void push(ObjectId obj, psyqo::FixedPoint<> vx, psyqo::FixedPoint<> vy) {
         if (!isValid(obj) || isStatic(obj.index)) return;
         const auto limit = 3.0_fp / substeps;
         auto& v = bodies[obj.index].vel;
@@ -269,7 +271,7 @@ struct World {
     }
 
     // Moves an object and stops it.
-    void teleport(objects::ObjectId obj, psyqo::Vec2 pos) {
+    void teleport(ObjectId obj, psyqo::Vec2 pos) {
         if (!isValid(obj)) return;
         objects[obj.index].pos = pos;
         bodies[obj.index].vel = {0.0_fp, 0.0_fp};
@@ -284,7 +286,7 @@ struct World {
         int circleTotal = 0, lineTotal = 0;
         for (int i = 0; i < kMaxObjects; i++) {
             if (!objects[i].used || !collisionShapes[i].used) continue;
-            if (collisionShapes[i].shape == components::ShapeType::Circle) circles[circleTotal++] = i;
+            if (collisionShapes[i].shape == ShapeType::Circle) circles[circleTotal++] = i;
             else lines[lineTotal++] = i;
         }
 
@@ -308,4 +310,4 @@ struct World {
     }
 };
 
-}  // namespace physics
+}  // namespace engine

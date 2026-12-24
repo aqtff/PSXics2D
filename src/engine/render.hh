@@ -1,18 +1,20 @@
 #pragma once
 
-#include "../third_party/nugget/psyqo/gpu.hh"
-#include "../third_party/nugget/psyqo/primitives/common.hh"
-#include "../third_party/nugget/psyqo/primitives/lines.hh"
-#include "../third_party/nugget/psyqo/primitives/triangles.hh"
-#include "../third_party/nugget/psyqo/trigonometry.hh"
+#include "psyqo/gpu.hh"
+#include "psyqo/primitives/common.hh"
+#include "psyqo/primitives/lines.hh"
+#include "psyqo/primitives/triangles.hh"
+
+#include "math.hh"
 #include "world.hh"
 
-namespace physics {
+namespace engine {
+using namespace psyqo::fixed_point_literals;
 
 // Draws any World. Call init once before draw.
 class Renderer {
   public:
-    void init(psyqo::Trig<>& trig) {
+    void init() {
         for (int i = 0; i < kSegments; i++) {
             psyqo::Angle a(i * (2048 / kSegments), psyqo::Angle::RAW);
             m_cos[i] = trig.cos(a);
@@ -29,7 +31,7 @@ class Renderer {
             const auto& object = w.objects[i];
             const auto& shape = w.collisionShapes[i];
             if (!object.used || !shape.used) continue;
-            if (shape.shape == components::ShapeType::Circle) {
+            if (shape.shape == ShapeType::Circle) {
                 drawCircle(gpu, object.pos, shape.radius, w.isStatic(i) ? pinned : palette[i & 3]);
             } else {
                 const psyqo::Vec2 end = {object.pos.x + shape.pointB.x, object.pos.y + shape.pointB.y};
@@ -72,4 +74,4 @@ class Renderer {
     }
 };
 
-}  // namespace physics
+}  // namespace engine

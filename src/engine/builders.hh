@@ -1,10 +1,11 @@
 #pragma once
 
-#include "../third_party/nugget/psyqo/trigonometry.hh"
+#include "math.hh"
 #include "world.hh"
 
 // Ready-made objects and shapes. Mostly used for demos but feel free to use them.
-namespace physics {
+namespace engine {
+using namespace psyqo::fixed_point_literals;
 
 inline psyqo::Vec2 point(int x, int y) { return {psyqo::FixedPoint<>(x, 0), psyqo::FixedPoint<>(y, 0)}; }
 
@@ -17,7 +18,7 @@ inline int freeObjects(const World& w) {
 }
 
 // A moving circle. velocity is in the same units as World::push.
-inline objects::ObjectId addBall(World& w, psyqo::Vec2 pos, psyqo::FixedPoint<> radius,
+inline ObjectId addBall(World& w, psyqo::Vec2 pos, psyqo::FixedPoint<> radius,
                                  psyqo::Vec2 velocity = {0.0_fp, 0.0_fp}, psyqo::FixedPoint<> restitution = 0.75_fp) {
     const auto id = w.create(pos);
     w.addBody(id);
@@ -27,22 +28,22 @@ inline objects::ObjectId addBall(World& w, psyqo::Vec2 pos, psyqo::FixedPoint<> 
 }
 
 // A circle without a body: it never moves.
-inline objects::ObjectId addPeg(World& w, psyqo::Vec2 pos, psyqo::FixedPoint<> radius,
+inline ObjectId addPeg(World& w, psyqo::Vec2 pos, psyqo::FixedPoint<> radius,
                                 psyqo::FixedPoint<> restitution = 1.0_fp) {
     const auto id = w.create(pos);
     w.addCircleShape(id, radius, restitution);
     return id;
 }
 
-inline objects::ObjectId addLine(World& w, psyqo::Vec2 a, psyqo::Vec2 b, psyqo::FixedPoint<> restitution = 0.75_fp) {
+inline ObjectId addLine(World& w, psyqo::Vec2 a, psyqo::Vec2 b, psyqo::FixedPoint<> restitution = 0.75_fp) {
     const auto id = w.create(a);
     w.addLineShape(id, {b.x - a.x, b.y - a.y}, restitution);
     return id;
 }
 
-inline void makeStatic(World& w, objects::ObjectId id) {
+inline void makeStatic(World& w, ObjectId id) {
     if (!w.isValid(id)) return;
-    w.bodies[id.index].type = components::BodyType::Static;
+    w.bodies[id.index].type = BodyType::Static;
     w.bodies[id.index].vel = {0.0_fp, 0.0_fp};
 }
 
@@ -59,7 +60,7 @@ inline void addBox(World& w, int left, int top, int right, int bottom) {
 
 // nodes must hold count ids. Returns false if the rope does not fit.
 inline bool addRope(World& w, psyqo::Vec2 start, psyqo::Vec2 step, int count, psyqo::FixedPoint<> radius,
-                    psyqo::FixedPoint<> stiffness, objects::ObjectId* nodes) {
+                    psyqo::FixedPoint<> stiffness, ObjectId* nodes) {
     if (freeObjects(w) < count) return false;
     for (int i = 0; i < count; i++) {
         nodes[i] = addBall(w, {start.x + step.x * i, start.y + step.y * i}, radius);
@@ -70,7 +71,7 @@ inline bool addRope(World& w, psyqo::Vec2 start, psyqo::Vec2 step, int count, ps
 
 // nodes must hold cols * rows ids. A brace stiffness above zero adds crossed diagonals.
 inline bool addGrid(World& w, psyqo::Vec2 origin, int cols, int rows, int spacingX, int spacingY,
-                    psyqo::FixedPoint<> radius, psyqo::FixedPoint<> stiffness, objects::ObjectId* nodes,
+                    psyqo::FixedPoint<> radius, psyqo::FixedPoint<> stiffness, ObjectId* nodes,
                     psyqo::FixedPoint<> brace = 0.0_fp, psyqo::Vec2 velocity = {0.0_fp, 0.0_fp}) {
     if (freeObjects(w) < cols * rows) return false;
     for (int y = 0; y < rows; y++) {
@@ -90,12 +91,12 @@ inline bool addGrid(World& w, psyqo::Vec2 origin, int cols, int rows, int spacin
 }
 
 // A round soft body of up to 16 ring nodes. Returns the centre.
-inline objects::ObjectId addBlob(World& w, psyqo::Trig<>& trig, psyqo::Vec2 p, int size, int ring,
+inline ObjectId addBlob(World& w, psyqo::Vec2 p, int size, int ring,
                                  psyqo::Vec2 velocity = {0.0_fp, 0.0_fp}) {
     if (ring > 16 || freeObjects(w) < ring + 1) return {World::kInvalid, 0};
     const psyqo::FixedPoint<> r(size, 0);
     const auto centre = addBall(w, p, 5.0_fp, velocity);
-    objects::ObjectId nodes[16];
+    ObjectId nodes[16];
     for (int i = 0; i < ring; i++) {
         psyqo::Angle a(i * 2048 / ring, psyqo::Angle::RAW);
         nodes[i] = addBall(w, {p.x + trig.cos(a) * r, p.y + trig.sin(a) * r}, 5.0_fp, velocity);
@@ -108,4 +109,4 @@ inline objects::ObjectId addBlob(World& w, psyqo::Trig<>& trig, psyqo::Vec2 p, i
     return centre;
 }
 
-}  // namespace physics
+}  // namespace engine

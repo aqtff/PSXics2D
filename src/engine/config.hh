@@ -1,8 +1,8 @@
 #pragma once
- 
-#include "../third_party/nugget/psyqo/fixed-point.hh"
- 
-namespace physics {
+
+#include "psyqo/fixed-point.hh"
+
+namespace engine {
 using namespace psyqo::fixed_point_literals;
  
 // Gravity and velocities are written "per frame"; World divides them by the substep count.
@@ -15,6 +15,5 @@ constexpr int kSpringLookahead = 20;
 // --- Screen ---
 constexpr int kScreenW = 320;
 constexpr int kScreenH = 240;  // covers NTSC.
- 
-}  // namespace physics
- 
+
+}  // namespace engine

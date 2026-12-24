@@ -2,15 +2,35 @@
 
 #include <stdint.h>
 
-#include "../third_party/nugget/psyqo/fixed-point.hh"
-#include "../third_party/nugget/psyqo/soft-math.hh"
-#include "../third_party/nugget/psyqo/vector.hh"
+#include "psyqo/fixed-point.hh"
+#include "psyqo/trigonometry.hh"
+#include "psyqo/vector.hh"
 
-namespace physics {
+namespace engine {
+
+// Shared lookup table for sines and cosines.
+inline psyqo::Trig<> trig;
 
 inline psyqo::FixedPoint<> fromRaw(int32_t raw) { return psyqo::FixedPoint<>(raw, psyqo::FixedPoint<>::RAW); }
 
 inline psyqo::FixedPoint<> dot(const psyqo::Vec2& a, const psyqo::Vec2& b) { return a.x * b.x + a.y * b.y; }
+
+// floor(sqrt(x)), no divisions.
+inline uint32_t isqrt(uint32_t x) {
+    uint32_t result = 0;
+    uint32_t bit = 1u << 30;
+    while (bit > x) bit >>= 2;
+    while (bit != 0) {
+        if (x >= result + bit) {
+            x -= result + bit;
+            result = (result >> 1) + bit;
+        } else {
+            result >>= 1;
+        }
+        bit >>= 2;
+    }
+    return result;
+}
 
 // Length of a vector. Components are scaled down first so the squares fit in 32 bits.
 inline psyqo::FixedPoint<> length(const psyqo::Vec2& v) {
@@ -23,7 +43,7 @@ inline psyqo::FixedPoint<> length(const psyqo::Vec2& v) {
         ay >>= 1;
         shift++;
     }
-    return fromRaw(int32_t(psyqo::SoftMath::squareRoot(ax * ax + ay * ay) << shift));
+    return fromRaw(int32_t(isqrt(ax * ax + ay * ay) << shift));
 }
 
 // Writes the unit vector and the length. Returns false if v is too short to have a direction.
@@ -42,4 +62,4 @@ inline bool normalize(const psyqo::Vec2& v, psyqo::Vec2& unit, psyqo::FixedPoint
     return true;
 }
 
-}  // namespace physics
+}  // namespace engine

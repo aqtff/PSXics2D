@@ -1,18 +1,17 @@
 #include <stdint.h>
- 
-#include "../third_party/nugget/psyqo/application.hh"
-#include "../third_party/nugget/psyqo/font.hh"
-#include "../third_party/nugget/psyqo/gpu.hh"
-#include "../third_party/nugget/psyqo/scene.hh"
-#include "../third_party/nugget/psyqo/simplepad.hh"
-#include "../third_party/nugget/psyqo/trigonometry.hh"
- 
+
+#include "psyqo/application.hh"
+#include "psyqo/font.hh"
+#include "psyqo/gpu.hh"
+#include "psyqo/scene.hh"
+#include "psyqo/simplepad.hh"
+
 #include "demos.hh"
-#include "engine.hh"
- 
+#include "engine/engine.hh"
+
 namespace {
  
-using namespace physics;
+using namespace engine;
 using namespace psyqo::fixed_point_literals;
  
 //  Application and scene
@@ -23,7 +22,6 @@ class PhysicsSim final : public psyqo::Application {
  
   public:
     psyqo::Font<> m_font;
-    psyqo::Trig<> m_trig;
     psyqo::SimplePad m_input;
 };
  
@@ -69,13 +67,13 @@ void PhysicsSim::createScene() {
 }
  
 void Scene::start(StartReason reason) {
-    renderer.init(physicsSim.m_trig);
+    renderer.init();
     loadDemo(demo);
 }
  
 void Scene::loadDemo(int index) {
     demo = index;
-    demos::load(demo, world, physicsSim.m_trig);
+    demos::load(demo, world);
 }
  
 // True only on the frame the button goes down, so holding it does nothing more.
