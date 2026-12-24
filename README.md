@@ -1,4 +1,4 @@
-# PSXperiments
+# PSXics2D
 
 A 2D physics engine for the original PlayStation, built with [PSYQo](https://github.com/pcsx-redux/nugget).
 
