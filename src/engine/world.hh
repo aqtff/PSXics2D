@@ -5,6 +5,7 @@
 #include "config.hh"
 #include "math.hh"
 #include "objects.hh"
+#include "psyqo/fixed-point.hh"
 
 namespace engine {
 using namespace psyqo::fixed_point_literals;
@@ -38,12 +39,13 @@ struct World {
         screenBounds = true;
     }
 
-    ObjectId create(psyqo::Vec2 pos) {
+    ObjectId create(psyqo::Vec2 pos = {0.0_fp,0.0_fp}, psyqo::FixedPoint<> angle = 0.0_fp) {
         for (int i = 0; i < kMaxObjects; i++) {
             if (objects[i].used) continue;   
 
             objects[i].used = true;          
             objects[i].pos = pos;
+            objects[i].angle = angle;
             return {uint8_t(i), objects[i].generation};
         }
         return {kInvalid, 0};               
@@ -60,12 +62,13 @@ struct World {
 
     void destroy(ObjectId obj) {
         if (!isValid(obj)) return;
-        objects[obj.index].used = false;
-        bodies[obj.index].used = false;
-        bodies[obj.index].vel ={0.0_fp, 0.0_fp };
-        collisionShapes[obj.index].used = false;
-        objects[obj.index].generation += 1; 
+        const uint8_t next = objects[obj.index].generation + 1;
 
+        objects[obj.index] = {};
+        bodies[obj.index] = {};
+        collisionShapes[obj.index] = {};
+
+        objects[obj.index].generation = next;  // old ids stop being valid
     }
 
     void addBody(ObjectId obj, psyqo::FixedPoint<> gravity = kGravity, psyqo::FixedPoint<> mass =1.0_fp){
@@ -73,6 +76,7 @@ struct World {
         bodies[obj.index].used = true;
         bodies[obj.index].type = BodyType::Dynamic;
         bodies[obj.index].vel = {0.0_fp ,0.0_fp };
+        bodies[obj.index].rimSpeed = 0.0_fp;
         bodies[obj.index].gravity = gravity;
         bodies[obj.index].invMass = (mass<=0.0_fp) ? 0.0_fp : 1.0_fp / mass;
     }
@@ -148,18 +152,16 @@ struct World {
         if (!staticB) bodies[j].vel -= change * bodies[j].invMass;
     }
 
-    // Resolves a collision between two circles: separates them, then changes their velocities.
+    
+    // Resolves a collision between two circles: separates them, then changes velocity and spin.
     void collideCircles(uint8_t i, uint8_t j) {
-
-        // Object components references
         auto& objectA = objects[i];
-        auto& objectB  = objects[j];
+        auto& objectB = objects[j];
         auto& bodyA = bodies[i];
         auto& bodyB = bodies[j];
-        auto& shapeA = collisionShapes[i];
-        auto& shapeB  = collisionShapes[j];
-        bool staticA = (bodyA.type==BodyType::Static || !bodyA.used);
-        bool staticB = (bodyB.type==BodyType::Static || !bodyB.used);
+        const auto& shapeA = collisionShapes[i];
+        const auto& shapeB = collisionShapes[j];
+        const bool staticA = isStatic(i), staticB = isStatic(j);
 
         // Vector from B's centre to A's centre.
         const psyqo::Vec2 between = {objectA.pos.x - objectB.pos.x, objectA.pos.y - objectB.pos.y};
@@ -171,53 +173,63 @@ struct World {
 
         psyqo::Vec2 n;
         psyqo::FixedPoint<> dist;
-
-        // n: collision normal (B to A). dist: distance between centres.
         if (!normalize(between, n, dist)) {  // same centre: pick any direction
             n = {1.0_fp, 0.0_fp};
             dist = 0.0_fp;
         }
         if (dist >= minDist) return;
-        const auto restitution = (shapeA.restitution + shapeB.restitution) / 2;
 
+        // Static bodies behave as if they had infinite mass.
         const auto invA = staticA ? 0.0_fp : bodyA.invMass;
         const auto invB = staticB ? 0.0_fp : bodyB.invMass;
         const auto total = invA + invB;
         if (total == 0.0_fp) return;
 
-        // How much of the correction each body takes (heavier takes less).
-        const auto ShareA = invA / total;
-        const auto ShareB = invB / total;   
+        // The lighter circle takes a bigger share of the correction.
+        const auto shareA = invA / total;
+        const auto shareB = invB / total;
 
-        // Separate them, The lighter circle moves more.
         const auto overlap = minDist - dist;
-        const auto pushA =  overlap * ShareA;
-        const auto pushB = overlap * ShareB;
-        objectA.pos.x += n.x * pushA;
-        objectA.pos.y += n.y * pushA;
-        objectB.pos.x -= n.x * pushB;
-        objectB.pos.y -= n.y * pushB;
+        objectA.pos.x += n.x * (overlap * shareA);
+        objectA.pos.y += n.y * (overlap * shareA);
+        objectB.pos.x -= n.x * (overlap * shareB);
+        objectB.pos.y -= n.y * (overlap * shareB);
 
         // Velocity of A as seen from B.
-        const psyqo::Vec2 rel = {bodyA.vel.x - bodyB.vel.x, bodyA.vel.y - bodyB.vel.y};
-        const auto vn = dot(rel, n);
+        const psyqo::Vec2 zero = {0.0_fp, 0.0_fp};
+        const psyqo::Vec2 velA = staticA ? zero : bodyA.vel;
+        const psyqo::Vec2 velB = staticB ? zero : bodyB.vel;
+        const psyqo::Vec2 rel = {velA.x - velB.x, velA.y - velB.y};
 
-        // Already moving apart: nothing to bounce
-        if (vn >= 0.0_fp) return;
+        const auto vn = dot(rel, n);
+        if (vn >= 0.0_fp) return;  // already moving apart
 
         const psyqo::Vec2 tangent = {n.y, -n.x};
+        const auto restitution = (shapeA.restitution + shapeB.restitution) / 2;
         const auto mu = shapeA.friction < shapeB.friction ? shapeA.friction : shapeB.friction;
 
-        // jn: bounce along the normal. jt: friction along the tangent.
+        // Bounce impulse along the normal (negative here).
         const auto jn = vn * (1.0_fp + restitution);
-        const auto jt = friction(dot(rel, tangent), -jn, mu);
+
+        // Sliding speed at the contact point: relative movement plus both spins.
+        const auto rimA = staticA ? psyqo::FixedPoint<>() : bodyA.rimSpeed;
+        const auto rimB = staticB ? psyqo::FixedPoint<>() : bodyB.rimSpeed;
+        const auto slip = dot(rel, tangent) + rimA + rimB;
+
+        // Friction impulse, limited by Coulomb's law.
+        const auto jt = friction(slip / 3, -jn, mu);
+
         const psyqo::Vec2 change = {n.x * jn + tangent.x * jt, n.y * jn + tangent.y * jt};
 
-
-        bodyA.vel -= change * ShareA;
-        bodyB.vel += change * ShareB;
- 
-    }    
+        if (!staticA) {
+            bodyA.vel -= change * shareA;
+            bodyA.rimSpeed -= jt * shareA * 2;
+        }
+        if (!staticB) {
+            bodyB.vel += change * shareB;
+            bodyB.rimSpeed -= jt * shareB * 2;  // same sign: they turn like gears
+        }
+    }
 
     // Resolves a collision between a moving circle (i) and a line segment (j).
     void collideLine(uint8_t i, uint8_t j) {
@@ -310,9 +322,9 @@ struct World {
     }
 
     // changes angular velocity, in radians per frame.
-    void spin(ObjectId obj, psyqo::FixedPoint<> av) {
+    void spin(ObjectId obj, psyqo::FixedPoint<> radiansPerStep) {
         if (!isValid(obj) || isStatic(obj.index)) return;
-        bodies[obj.index].rimSpeed += av * collisionShapes[obj.index].radius / substeps;
+        bodies[obj.index].rimSpeed += radiansPerStep * collisionShapes[obj.index].radius / substeps;
     }
 
     // Moves an object and stops it.
