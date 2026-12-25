@@ -216,19 +216,19 @@ struct World {
         const auto rimB = staticB ? psyqo::FixedPoint<>() : bodyB.rimSpeed;
         const auto slip = dot(rel, tangent) + rimA + rimB;
 
-        // Friction impulse, limited by Coulomb's law.
-        const auto jt = friction(slip / 3, -jn, mu);
+        // How much each body gives way to friction: 3 if it can roll, 1 if not.
+        const int kA = bodyA.canRotate ? 3 : 1;
+        const int kB = bodyB.canRotate ? 3 : 1;
+        const auto give = (kA == kB) ? slip / kA : slip / (shareA * kA + shareB * kB);
+        const auto jt = friction(give, -jn, mu);
 
         const psyqo::Vec2 change = {n.x * jn + tangent.x * jt, n.y * jn + tangent.y * jt};
 
-        if (!staticA) {
-            bodyA.vel -= change * shareA;
-            bodyA.rimSpeed -= jt * shareA * 2;
-        }
-        if (!staticB) {
-            bodyB.vel += change * shareB;
-            bodyB.rimSpeed -= jt * shareB * 2;  // same sign: they turn like gears
-        }
+        if (!staticA) bodyA.vel -= change * shareA;
+        if (!staticB) bodyB.vel += change * shareB;
+
+        if (!staticA && bodyA.canRotate) bodyA.rimSpeed -= jt * shareA * 2;
+        if (!staticB && bodyB.canRotate) bodyB.rimSpeed -= jt * shareB * 2;
     }
 
     // Resolves a collision between a moving circle (i) and a line segment (j).
@@ -301,11 +301,11 @@ struct World {
         const auto slip = dot(body.vel, tangent) + body.rimSpeed;
 
         // Friction impulse. For a solid disc, a third of the slip is enough to stop it.
-        const auto jt = friction(slip / 3, jn, mu);
+        const auto jt = friction(body.canRotate ? slip / 3 : slip, jn, mu);
 
         body.vel.x += n.x * jn - tangent.x * jt;
         body.vel.y += n.y * jn - tangent.y * jt;
-        body.rimSpeed -= jt * 2;  // friction also spins the circle
+        if (body.canRotate) body.rimSpeed -= jt * 2;  // friction also spins the circle
     }
 
     // Changes a velocity, in pixels per frame. Each axis is capped to avoid passing through walls.

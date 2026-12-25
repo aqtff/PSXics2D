@@ -31,6 +31,7 @@ enum class BodyType : uint8_t { Dynamic, Static };
 
 struct Body {
     bool used = false;
+    bool canRotate = true;
     BodyType type = BodyType::Dynamic;
     psyqo::Vec2 vel = {0.0_fp, 0.0_fp}; // pixel/substep
     psyqo::FixedPoint<> rimSpeed = 0.0_fp; // radians/substep
@@ -40,7 +41,7 @@ struct Body {
     void integrate(psyqo::Vec2& pos, psyqo::FixedPoint<>& angle, psyqo::FixedPoint<> radius, int substeps, bool gravityOn) {
         vel.y += gravityOn ? gravity / (substeps * substeps) : psyqo::FixedPoint<>();
         pos += vel;
-
+        
         angle += rimSpeed / radius;
         if (angle >= kTwoPi) angle -= kTwoPi;
         if (angle < 0.0_fp) angle += kTwoPi;
