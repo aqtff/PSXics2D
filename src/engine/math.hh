@@ -53,4 +53,8 @@ inline psyqo::FixedPoint<> friction(psyqo::FixedPoint<> vt, psyqo::FixedPoint<> 
     return vt;
 }
 
+inline psyqo::Angle toAngle(psyqo::FixedPoint<> radians) {
+    return psyqo::Angle((radians.raw() * 326) >> 12, psyqo::Angle::RAW);
+}
+
 }  // namespace engine

@@ -17,6 +17,7 @@ struct Object {
     bool used = false;
     uint8_t generation = 0;
     psyqo::Vec2 pos = {0.0_fp, 0.0_fp};
+    psyqo::FixedPoint<> angle = 0.0_fp; // radians
 };
 
 struct Spring {
@@ -31,13 +32,19 @@ enum class BodyType : uint8_t { Dynamic, Static };
 struct Body {
     bool used = false;
     BodyType type = BodyType::Dynamic;
-    psyqo::Vec2 vel = {0.0_fp, 0.0_fp};
+    psyqo::Vec2 vel = {0.0_fp, 0.0_fp}; // pixel/substep
+    psyqo::FixedPoint<> angularVel = 0.0_fp; // radians/substep
     psyqo::FixedPoint<> gravity = kGravity;
     psyqo::FixedPoint<> invMass = 1.0_fp;
 
-    void integrate(psyqo::Vec2& pos, int substeps, bool gravityOn) {
+    void integrate(psyqo::Vec2& pos, psyqo::FixedPoint<>& angle, int substeps, bool gravityOn) {
         vel.y += gravityOn ? gravity / (substeps * substeps) : psyqo::FixedPoint<>();
         pos += vel;
+
+        angle += angularVel;
+        if (angle >= kTwoPi) angle -= kTwoPi;
+        if (angle < 0.0_fp) angle += kTwoPi;
+        
     }
 };
 

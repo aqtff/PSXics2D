@@ -33,6 +33,10 @@ class Renderer {
             if (!object.used || !shape.used) continue;
             if (shape.shape == ShapeType::Circle) {
                 drawCircle(gpu, object.pos, shape.radius, w.isStatic(i) ? pinned : palette[i & 3]);
+                const auto a = toAngle(object.angle);
+                const psyqo::Vec2 edge = {object.pos.x + trig.cos(a) * shape.radius,
+                                       object.pos.y + trig.sin(a) * shape.radius};
+                drawLine(gpu, object.pos, edge, black);
             } else {
                 const psyqo::Vec2 end = {object.pos.x + shape.pointB.x, object.pos.y + shape.pointB.y};
                 drawLine(gpu, object.pos, end, black);

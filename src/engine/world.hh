@@ -304,6 +304,12 @@ struct World {
         if (v.y < -limit) v.y = -limit;
     }
 
+    // changes angular velocity, in radians per frame.
+    void spin(ObjectId obj, psyqo::FixedPoint<> av) {
+        if (!isValid(obj) || isStatic(obj.index)) return;
+        bodies[obj.index].angularVel += av / substeps;
+    }
+
     // Moves an object and stops it.
     void teleport(ObjectId obj, psyqo::Vec2 pos) {
         if (!isValid(obj)) return;
@@ -330,7 +336,7 @@ struct World {
             }
             for (int i = 0; i < kMaxObjects; i++) {
                 if (!objects[i].used || isStatic(i)) continue;
-                bodies[i].integrate(objects[i].pos, substeps, gravityOn);
+                bodies[i].integrate(objects[i].pos, objects[i].angle, substeps, gravityOn);
             }
             if (circlesCollide) {
                 for (int a = 0; a < circleTotal; a++) {
