@@ -33,15 +33,15 @@ struct Body {
     bool used = false;
     BodyType type = BodyType::Dynamic;
     psyqo::Vec2 vel = {0.0_fp, 0.0_fp}; // pixel/substep
-    psyqo::FixedPoint<> angularVel = 0.0_fp; // radians/substep
+    psyqo::FixedPoint<> rimSpeed = 0.0_fp; // radians/substep
     psyqo::FixedPoint<> gravity = kGravity;
     psyqo::FixedPoint<> invMass = 1.0_fp;
 
-    void integrate(psyqo::Vec2& pos, psyqo::FixedPoint<>& angle, int substeps, bool gravityOn) {
+    void integrate(psyqo::Vec2& pos, psyqo::FixedPoint<>& angle, psyqo::FixedPoint<> radius, int substeps, bool gravityOn) {
         vel.y += gravityOn ? gravity / (substeps * substeps) : psyqo::FixedPoint<>();
         pos += vel;
 
-        angle += angularVel;
+        angle += rimSpeed / radius;
         if (angle >= kTwoPi) angle -= kTwoPi;
         if (angle < 0.0_fp) angle += kTwoPi;
         

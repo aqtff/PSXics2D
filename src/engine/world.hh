@@ -280,15 +280,20 @@ struct World {
 
         const psyqo::Vec2 tangent = {n.y, -n.x};
         const auto restitution = (circle.restitution + line.restitution) / 2;
-
         const auto mu = circle.friction < line.friction ? circle.friction : line.friction;
 
-        // Bounce (jn) and friction (jt).
+        // Bounce impulse along the normal.
         const auto jn = -vn * (1.0_fp + restitution);
-        const auto jt = friction(dot(body.vel, tangent), jn, mu);
+
+        // Sliding speed of the contact point: centre movement plus spin.
+        const auto slip = dot(body.vel, tangent) + body.rimSpeed;
+
+        // Friction impulse. For a solid disc, a third of the slip is enough to stop it.
+        const auto jt = friction(slip / 3, jn, mu);
 
         body.vel.x += n.x * jn - tangent.x * jt;
         body.vel.y += n.y * jn - tangent.y * jt;
+        body.rimSpeed -= jt * 2;  // friction also spins the circle
     }
 
     // Changes a velocity, in pixels per frame. Each axis is capped to avoid passing through walls.
@@ -307,7 +312,7 @@ struct World {
     // changes angular velocity, in radians per frame.
     void spin(ObjectId obj, psyqo::FixedPoint<> av) {
         if (!isValid(obj) || isStatic(obj.index)) return;
-        bodies[obj.index].angularVel += av / substeps;
+        bodies[obj.index].rimSpeed += av * collisionShapes[obj.index].radius / substeps;
     }
 
     // Moves an object and stops it.
@@ -336,7 +341,7 @@ struct World {
             }
             for (int i = 0; i < kMaxObjects; i++) {
                 if (!objects[i].used || isStatic(i)) continue;
-                bodies[i].integrate(objects[i].pos, objects[i].angle, substeps, gravityOn);
+                bodies[i].integrate(objects[i].pos, objects[i].angle, collisionShapes[i].radius, substeps, gravityOn);
             }
             if (circlesCollide) {
                 for (int a = 0; a < circleTotal; a++) {

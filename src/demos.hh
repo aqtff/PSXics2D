@@ -32,6 +32,7 @@ inline void mass(World& w) {
     const auto heavy = addBall(w, point(60, 218), 20.0_fp, {2.0_fp, 0.0_fp}, 0.9_fp);
     addBall(w, point(180, 226), 12.0_fp, {0.0_fp, 0.0_fp}, 0.9_fp);
     if (w.isValid(heavy)) w.bodies[heavy.index].invMass = 0.25_fp;  // 1 / 4
+    w.spin(heavy, 0.1_fp);
 }
 
 inline void springs(World& w) {
