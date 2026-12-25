@@ -52,7 +52,7 @@ inline void ropes(World& w) {
         ObjectId nodes[8];
         if (addRope(w, point(50 + rope * 110, 36), step, 8, 4.0_fp, 0.005_fp, nodes)) makeStatic(w, nodes[0]);
     }
-    for (int i = 0; i < 4; i++) addBall(w, point(45 + i * 77, 220), 10.0_fp);
+    
 }
 
 // A ball on a chain swings into a pyramid of balls on a shelf.
@@ -70,7 +70,7 @@ inline void wreckingBall(World& w) {
     }
     for (int row = 0; row < 3; row++) {
         for (int i = 0; i < 3 - row; i++) {
-            addBall(w, point(165 + row * 10 + i * 19, 144 - row * 17), 9.0_fp);
+            addBall(w, point(172 + row * 10 + i * 19, 144 - row * 17), 9.0_fp);
         }
     }
 }
